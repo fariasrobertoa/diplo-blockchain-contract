@@ -73,4 +73,18 @@ contract AcademicCredentials is ERC721URIStorage, Ownable {
     function isValid(uint256 tokenId) public view returns (bool) {
         return _ownerOf(tokenId) != address(0);
     }
+
+    /// @notice Sobrescribir _update para revertir cualquier transferencia
+    /// @param to dirección destino
+    /// @param tokenId id de la credencial
+    /// @param auth cuenta que está autorizando la operación. En una transferencia es el propietario (from).
+    function _update(address to, uint256 tokenId, address auth)
+        internal override returns (address)
+    {
+        address from = _ownerOf(tokenId);
+        if (from != address(0) && to != address(0)) {
+            revert("Soulbound: non-transferable");
+        }
+        return super._update(to, tokenId, auth);
+    }
 }
