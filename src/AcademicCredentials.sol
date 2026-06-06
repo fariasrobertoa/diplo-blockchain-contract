@@ -26,7 +26,10 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
 
     /// @notice Emitted when the issuer revokes (burns) a credential
     /// @param tokenId   credential id that was revoked
-    event CredentialRevoked(uint256 indexed tokenId);
+    event CredentialRevoked(uint256 indexed tokenId, string reason);
+
+    event IssuerGranted(address indexed account, address indexed by);
+    event IssuerRevoked(address indexed account, address indexed by);
 
     // ==========================================================================
     // CONSTRUCTOR
@@ -62,9 +65,9 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
 
     /// @notice Revokes (burns) a previously issued credential
     /// @param tokenId credential id to revoke
-    function revoke(uint256 tokenId) public onlyRole(ISSUER_ROLE) {
+    function revoke(uint256 tokenId, string memory reason) public onlyRole(ISSUER_ROLE) {
         _burn(tokenId);
-        emit CredentialRevoked(tokenId);
+        emit CredentialRevoked(tokenId, reason);
     }
 
     // ==========================================================================
@@ -99,5 +102,36 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
     returns (bool)
     {
         return super.supportsInterface(interfaceId);
+    }
+
+    function grantIssuer(address account) public virtual onlyRole(getRoleAdmin(ISSUER_ROLE)) {
+        grantRole(ISSUER_ROLE, account);
+        emit IssuerGranted(account, msg.sender);
+    }
+
+    function revokeIssuer(address account) public virtual onlyRole(getRoleAdmin(ISSUER_ROLE)) {
+        revokeRole(ISSUER_ROLE, account);
+        emit IssuerRevoked(account, msg.sender);
+    }
+
+    struct Validation {
+        bool valid;
+        string data;
+    }
+    function verify(uint256 tokenId)
+        public
+        view
+        returns (
+            Validation memory 
+        )
+    {
+        bool validRes = isValid(tokenId);
+
+        return Validation({
+            valid: validRes,
+            data: validRes
+                ? "Datos del certificado"
+                : ""
+        });
     }
 }

@@ -76,7 +76,7 @@ contract AcademicCredentialsTest is Test {
         credentials.issueCredential(alice, 1, METADATA_URI);
         assertTrue(credentials.isValid(1));
 
-        credentials.revoke(1);
+        credentials.revoke(1,'Error al emitir');
 
         assertFalse(credentials.isValid(1));
         assertEq(credentials.balanceOf(alice), 0);
@@ -87,21 +87,21 @@ contract AcademicCredentialsTest is Test {
 
         vm.prank(alice);
         vm.expectRevert();
-        credentials.revoke(1);
+        credentials.revoke(1,'Datos incorrectos');
     }
 
     function test_CannotRevokeNonExistent() public {
         vm.expectRevert();
-        credentials.revoke(999);
+        credentials.revoke(999,'Datos incorrectos');
     }
 
     function test_RevokingEmitsEvent() public {
         credentials.issueCredential(alice, 7, METADATA_URI);
 
         vm.expectEmit(true, false, false, false);
-        emit AcademicCredentials.CredentialRevoked(7);
+        emit AcademicCredentials.CredentialRevoked(7,'Datos incorrectos');
 
-        credentials.revoke(7);
+        credentials.revoke(7,'Datos incorrectos');
     }
 
     // ==========================================================================
