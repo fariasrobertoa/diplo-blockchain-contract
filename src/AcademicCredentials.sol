@@ -14,6 +14,16 @@ import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
 contract AcademicCredentials is ERC721URIStorage, AccessControl {
 
     bytes32 public constant ISSUER_ROLE = keccak256("ISSUER_ROLE");
+
+    struct Credential {
+        string degreeName;       // "Licenciatura en Sistemas de Información"
+        bytes32 studentNameHash; // keccak256(nombre completo + DNI) — privacidad
+        uint256 issueDate;       // timestamp de emisión
+        bytes32 documentHash;    // keccak256 del PDF original del título
+        bool active;             // false si fue revocado
+    }
+
+    mapping(uint256 => Credential) public credentials;
     // ==========================================================================
     // EVENTS
     // ==========================================================================
@@ -22,7 +32,7 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
     /// @param student     wallet address of the student that receives the title
     /// @param tokenId     unique credential id (assigned by the issuer)
     /// @param metadataURI ipfs URI of the credential JSON metadata
-    event CredentialIssued(address indexed student, uint256 indexed tokenId, string metadataURI);
+    event CredentialIssued(address indexed student, uint256 indexed tokenId, string degreeName, bytes32 studentNameHash, string metadataURI);
 
     /// @notice Emitted when the issuer revokes (burns) a credential
     /// @param tokenId   credential id that was revoked
@@ -51,7 +61,8 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
     /// @param student     wallet that will own the credential
     /// @param tokenId     unique id assigned to this credential
     /// @param metadataURI ipfs:// or https:// URI pointing to the credential JSON
-    function issueCredential(address student, uint256 tokenId, string memory metadataURI)
+
+    function issueCredential(address student, uint256 tokenId, string memory degreeName, bytes32 studentNameHash, bytes32 documentHash, string memory metadataURI)
         public
         onlyRole(ISSUER_ROLE)
     {
@@ -60,13 +71,24 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
         // _mint already reverts if `student` is the zero address.
         _mint(student, tokenId);
         _setTokenURI(tokenId, metadataURI);
-        emit CredentialIssued(student, tokenId, metadataURI);
+
+        credentials[tokenId] = Credential({
+            degreeName: degreeName,
+            studentNameHash: studentNameHash,
+            issueDate: block.timestamp,
+            documentHash: documentHash,
+            active: true
+        });
+        emit CredentialIssued(student, tokenId, degreeName, studentNameHash, metadataURI);
     }
 
     /// @notice Revokes (burns) a previously issued credential
     /// @param tokenId credential id to revoke
     function revoke(uint256 tokenId, string memory reason) public onlyRole(ISSUER_ROLE) {
+        require(_ownerOf(tokenId) != address(0), "Token does not exist");
+        require(credentials[tokenId].active, "Credential already revoked");
         _burn(tokenId);
+        credentials[tokenId].active = false;
         emit CredentialRevoked(tokenId, reason);
     }
 
@@ -115,8 +137,8 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
     }
 
     struct Validation {
-        bool valid;
-        string data;
+        bool isValid;
+        Credential data;
     }
     function verify(uint256 tokenId)
         public
@@ -125,13 +147,17 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
             Validation memory 
         )
     {
-        bool validRes = isValid(tokenId);
-
         return Validation({
-            valid: validRes,
-            data: validRes
-                ? "Datos del certificado"
-                : ""
+            isValid: credentials[tokenId].active,
+            data: credentials[tokenId]
         });
+    }
+
+    function getCertificate(uint256 tokenId)
+        public
+        view
+        returns (Credential memory)
+    {
+        return credentials[tokenId];
     }
 }
