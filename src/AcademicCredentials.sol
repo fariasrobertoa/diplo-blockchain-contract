@@ -24,6 +24,8 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
     }
 
     mapping(uint256 => Credential) public credentials;
+
+    mapping(address => uint256[]) private studentCertificates;
     // ==========================================================================
     // EVENTS
     // ==========================================================================
@@ -79,6 +81,8 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
             documentHash: documentHash,
             active: true
         });
+        studentCertificates[student].push(tokenId);
+
         emit CredentialIssued(student, tokenId, degreeName, studentNameHash, metadataURI);
     }
 
@@ -159,5 +163,13 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
         returns (Credential memory)
     {
         return credentials[tokenId];
+    }
+
+    function certificatesOf(address student)
+        public
+        view
+        returns (uint256[] memory)
+    {
+        return studentCertificates[student];
     }
 }
