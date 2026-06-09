@@ -33,12 +33,11 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
     /// @notice Emitted when the issuer mints a new credential
     /// @param student     wallet address of the student that receives the title
     /// @param tokenId     unique credential id (assigned by the issuer)
-    /// @param metadataURI ipfs URI of the credential JSON metadata
-    event CredentialIssued(address indexed student, uint256 indexed tokenId, string degreeName, bytes32 studentNameHash, string metadataURI);
+    event CredentialIssued(address indexed student, uint256 indexed tokenId, string degreeName, bytes32 studentNameHash);
 
     /// @notice Emitted when the issuer revokes (burns) a credential
     /// @param tokenId   credential id that was revoked
-    event CredentialRevoked(uint256 indexed tokenId, string reason);
+    event CredentialRevoked(uint256 indexed tokenId, address indexed by, string reason);
 
     event IssuerGranted(address indexed account, address indexed by);
     event IssuerRevoked(address indexed account, address indexed by);
@@ -53,6 +52,7 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
         ERC721("UNQ Academic Credential", "UNQ-CRED")
     {
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
+        _grantRole(ISSUER_ROLE, msg.sender);
     }
 
     // ==========================================================================
@@ -83,7 +83,7 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
         });
         studentCertificates[student].push(tokenId);
 
-        emit CredentialIssued(student, tokenId, degreeName, studentNameHash, metadataURI);
+        emit CredentialIssued(student, tokenId, degreeName, studentNameHash);
     }
 
     /// @notice Revokes (burns) a previously issued credential
@@ -93,7 +93,7 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
         require(credentials[tokenId].active, "Credential already revoked");
         _burn(tokenId);
         credentials[tokenId].active = false;
-        emit CredentialRevoked(tokenId, reason);
+        emit CredentialRevoked(tokenId, msg.sender, reason);
     }
 
     // ==========================================================================
@@ -148,13 +148,12 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
         public
         view
         returns (
-            Validation memory 
+            Credential memory record, bool isValidCredential  
         )
     {
-        return Validation({
-            isValid: credentials[tokenId].active,
-            data: credentials[tokenId]
-        });
+        isValidCredential= credentials[tokenId].active;
+        record= credentials[tokenId];
+        
     }
 
     function getCertificate(uint256 tokenId)

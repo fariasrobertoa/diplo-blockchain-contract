@@ -66,7 +66,7 @@ contract AcademicCredentialsTest is Test {
 
     function test_IssuingEmitsEvent() public {
         vm.expectEmit(true, true, false, true);
-        emit AcademicCredentials.CredentialIssued(alice, 42, DEGREE_NAME,keccak256("Perez Alice 12456789"), METADATA_URI);
+        emit AcademicCredentials.CredentialIssued(alice, 42, DEGREE_NAME,keccak256("Perez Alice 12456789"));
 
         credentials.issueCredential(alice, 42, DEGREE_NAME,keccak256("Perez Alice 12456789"),DOCUMENT_HASH,METADATA_URI);
     }
@@ -102,7 +102,7 @@ contract AcademicCredentialsTest is Test {
         credentials.issueCredential(alice, 7, DEGREE_NAME,keccak256("Perez Alice 12456789"),DOCUMENT_HASH, METADATA_URI);
 
         vm.expectEmit(true, false, false, false);
-        emit AcademicCredentials.CredentialRevoked(7,'Datos incorrectos');
+        emit AcademicCredentials.CredentialRevoked(7, msg.sender, 'Datos incorrectos');
 
         credentials.revoke(7,'Datos incorrectos');
     }
