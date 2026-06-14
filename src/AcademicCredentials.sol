@@ -25,7 +25,10 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
 
     mapping(uint256 => Credential) public credentials;
 
+    mapping(uint256 => bool) public tokenIssueds;
+
     mapping(address => uint256[]) private studentCertificates;
+    
     // ==========================================================================
     // EVENTS
     // ==========================================================================
@@ -33,12 +36,11 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
     /// @notice Emitted when the issuer mints a new credential
     /// @param student     wallet address of the student that receives the title
     /// @param tokenId     unique credential id (assigned by the issuer)
-    /// @param metadataURI ipfs URI of the credential JSON metadata
-    event CredentialIssued(address indexed student, uint256 indexed tokenId, string degreeName, bytes32 studentNameHash, string metadataURI);
+    event CredentialIssued(address indexed student, uint256 indexed tokenId, string degreeName, bytes32 studentNameHash);
 
     /// @notice Emitted when the issuer revokes (burns) a credential
     /// @param tokenId   credential id that was revoked
-    event CredentialRevoked(uint256 indexed tokenId, string reason);
+    event CredentialRevoked(uint256 indexed tokenId, address indexed by, string reason);
 
     event IssuerGranted(address indexed account, address indexed by);
     event IssuerRevoked(address indexed account, address indexed by);
@@ -53,6 +55,7 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
         ERC721("UNQ Academic Credential", "UNQ-CRED")
     {
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
+        
     }
 
     // ==========================================================================
@@ -68,6 +71,15 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
         public
         onlyRole(ISSUER_ROLE)
     {
+        require(student != address(0), "Address cannot be empty");
+        require(studentNameHash != bytes32(0),"studentNameHash cannot be empty");
+        require(documentHash != bytes32(0),"documentHash cannot be empty");
+
+        if (tokenIssueds[tokenId]) {
+            revert("Token ID ya utilizado");
+        }
+
+        //require(!tokenIssueds[tokenId], "Token ID ya utilizado");
         // We use _mint (not _safeMint) because credentials are always issued to
         // student wallets (EOAs or smart-contract wallets that already accept transfers).
         // _mint already reverts if `student` is the zero address.
@@ -82,8 +94,8 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
             active: true
         });
         studentCertificates[student].push(tokenId);
-
-        emit CredentialIssued(student, tokenId, degreeName, studentNameHash, metadataURI);
+        tokenIssueds[tokenId] = true;
+        emit CredentialIssued(student, tokenId, degreeName, studentNameHash);
     }
 
     /// @notice Revokes (burns) a previously issued credential
@@ -93,7 +105,7 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
         require(credentials[tokenId].active, "Credential already revoked");
         _burn(tokenId);
         credentials[tokenId].active = false;
-        emit CredentialRevoked(tokenId, reason);
+        emit CredentialRevoked(tokenId, msg.sender, reason);
     }
 
     // ==========================================================================
@@ -131,30 +143,27 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
     }
 
     function grantIssuer(address account) public virtual onlyRole(getRoleAdmin(ISSUER_ROLE)) {
+        require(account != address(0), "Address cannot be empty");
         grantRole(ISSUER_ROLE, account);
         emit IssuerGranted(account, msg.sender);
     }
 
     function revokeIssuer(address account) public virtual onlyRole(getRoleAdmin(ISSUER_ROLE)) {
+        require(account != address(0), "Address cannot be empty");
         revokeRole(ISSUER_ROLE, account);
         emit IssuerRevoked(account, msg.sender);
     }
 
-    struct Validation {
-        bool isValid;
-        Credential data;
-    }
     function verify(uint256 tokenId)
         public
         view
         returns (
-            Validation memory 
+            Credential memory record, bool isValidCredential  
         )
     {
-        return Validation({
-            isValid: credentials[tokenId].active,
-            data: credentials[tokenId]
-        });
+        isValidCredential= credentials[tokenId].active;
+        record= credentials[tokenId];
+        
     }
 
     function getCertificate(uint256 tokenId)
