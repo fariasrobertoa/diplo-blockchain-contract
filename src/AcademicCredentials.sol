@@ -25,7 +25,10 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
 
     mapping(uint256 => Credential) public credentials;
 
+    mapping(uint256 => bool) public tokenIssueds;
+
     mapping(address => uint256[]) private studentCertificates;
+    
     // ==========================================================================
     // EVENTS
     // ==========================================================================
@@ -52,7 +55,7 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
         ERC721("UNQ Academic Credential", "UNQ-CRED")
     {
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
-        _grantRole(ISSUER_ROLE, msg.sender);
+        
     }
 
     // ==========================================================================
@@ -68,6 +71,15 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
         public
         onlyRole(ISSUER_ROLE)
     {
+        require(student != address(0), "Address cannot be empty");
+        require(studentNameHash != bytes32(0),"studentNameHash cannot be empty");
+        require(documentHash != bytes32(0),"documentHash cannot be empty");
+
+        if (tokenIssueds[tokenId]) {
+            revert("Token ID ya utilizado");
+        }
+
+        //require(!tokenIssueds[tokenId], "Token ID ya utilizado");
         // We use _mint (not _safeMint) because credentials are always issued to
         // student wallets (EOAs or smart-contract wallets that already accept transfers).
         // _mint already reverts if `student` is the zero address.
@@ -82,7 +94,7 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
             active: true
         });
         studentCertificates[student].push(tokenId);
-
+        tokenIssueds[tokenId] = true;
         emit CredentialIssued(student, tokenId, degreeName, studentNameHash);
     }
 
@@ -131,19 +143,17 @@ contract AcademicCredentials is ERC721URIStorage, AccessControl {
     }
 
     function grantIssuer(address account) public virtual onlyRole(getRoleAdmin(ISSUER_ROLE)) {
+        require(account != address(0), "Address cannot be empty");
         grantRole(ISSUER_ROLE, account);
         emit IssuerGranted(account, msg.sender);
     }
 
     function revokeIssuer(address account) public virtual onlyRole(getRoleAdmin(ISSUER_ROLE)) {
+        require(account != address(0), "Address cannot be empty");
         revokeRole(ISSUER_ROLE, account);
         emit IssuerRevoked(account, msg.sender);
     }
 
-    struct Validation {
-        bool isValid;
-        Credential data;
-    }
     function verify(uint256 tokenId)
         public
         view
